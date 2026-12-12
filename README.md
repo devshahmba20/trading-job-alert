@@ -1,6 +1,6 @@
 # Trading job alerts
 
-Every 30 minutes GitHub Actions searches the web for trading and derivatives roles, prioritizing Ahmedabad and GIFT City. It sends up to ten new links scoring at least 45/100 per run. Experience around four years is a preference. Results may include search pages or expired listings.
+Every 30 minutes the workflow checks five employer Greenhouse feeds and searches for individual job pages with JobPosting data. It accepts trading-related titles in Gujarat or remote India and sends up to ten new links. GIFT City gets priority. Company and location come from the posting. Experience is extracted from description text when identifiable. Mentioned terms may be optional. Pages that block access, redirect, lack structured data or have expired are skipped. Listings may close without notice.
 
 ## Telegram setup
 

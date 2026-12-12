@@ -9,7 +9,8 @@ from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
-from ddgs import DDGS
+from listings import search_all, relevant
+from html import escape
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
@@ -18,83 +19,6 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 CHAT_ID = os.getenv("CHAT_ID")
 SEEN_FILE = BASE_DIR / "seen_jobs.json"
 
-# =========================
-# YOUR JOB PROFILE
-# =========================
-TARGET_LOCATIONS = [
-    "gift city", "gandhinagar", "ahmedabad", "gujarat"
-]
-
-REMOTE_TERMS = ["remote", "work from home", "india"]
-
-TRADING_TERMS = [
-    "derivatives", "derivative", "equity derivatives",
-    "f&o", "fno", "options", "futures",
-    "options trader", "futures trader",
-    "derivatives trader", "derivatives analyst",
-    "trading analyst", "trader", "trading desk",
-    "quant trader", "quantitative analyst",
-    "quant research", "algo trading",
-    "algorithmic trading", "execution trader",
-    "capital markets", "market risk"
-]
-
-SKILL_TERMS = [
-    "options", "futures", "f&o", "derivatives",
-    "python", "excel", "algo trading",
-    "algorithmic trading", "quant",
-    "capital markets", "market risk",
-    "risk management", "equity trading"
-]
-
-EXPERIENCE_PATTERNS = [
-    r"\b3\s*[-–]\s*5\s*(?:years?|yrs?)\b",
-    r"\b4\s*[-–]\s*6\s*(?:years?|yrs?)\b",
-    r"\b4\s*(?:\+|plus)\s*(?:years?|yrs?)\b",
-    r"\b3\s*(?:\+|plus)\s*(?:years?|yrs?)\b",
-    r"\b4\s*(?:years?|yrs?)\b",
-    r"\b5\s*(?:years?|yrs?)\b",
-    r"\b3\s*(?:years?|yrs?)\b",
-]
-
-# Broad queries. DDGS is much more reliable with these than complex site: queries.
-SEARCH_QUERIES = [
-    "derivatives jobs Ahmedabad",
-    "derivatives jobs GIFT City",
-    "derivatives jobs Gandhinagar",
-    "equity derivatives jobs Ahmedabad",
-    "equity derivatives jobs GIFT City",
-    "options trader Ahmedabad",
-    "options trader GIFT City",
-    "futures trader Ahmedabad",
-    "futures trader GIFT City",
-    "trading analyst Ahmedabad",
-    "trading analyst GIFT City",
-    "trader jobs Ahmedabad finance",
-    "quant trading jobs Ahmedabad",
-    "quant jobs GIFT City",
-    "capital markets jobs Ahmedabad",
-    "capital markets jobs GIFT City",
-    "F&O jobs Ahmedabad",
-    "F&O jobs GIFT City",
-    "market risk jobs GIFT City",
-    "algo trading jobs Ahmedabad",
-]
-
-# Extra targeted searches for common job sites.
-SITE_QUERIES = [
-    "LinkedIn derivatives jobs Ahmedabad",
-    "Naukri derivatives jobs Ahmedabad",
-    "Indeed derivatives jobs Ahmedabad",
-    "Foundit derivatives jobs Ahmedabad",
-    "Glassdoor derivatives jobs Ahmedabad",
-    "LinkedIn derivatives jobs GIFT City",
-    "Naukri derivatives jobs GIFT City",
-    "Indeed derivatives jobs GIFT City",
-    "Foundit derivatives jobs GIFT City",
-]
-
-MAX_RESULTS_PER_QUERY = 10
 REQUEST_TIMEOUT = 20
 
 
@@ -118,115 +42,6 @@ def save_seen(seen):
     )
 
 
-def search_all():
-    queries = SEARCH_QUERIES + SITE_QUERIES
-    raw = []
-
-    print(f"Running {len(queries)} job searches...")
-
-    completed = 0
-    with DDGS() as ddgs:
-        for i, query in enumerate(queries, 1):
-            try:
-                rows = ddgs.text(query, max_results=MAX_RESULTS_PER_QUERY)
-                count = 0
-
-                for row in rows:
-                    title = clean(row.get("title"))
-                    url = row.get("href") or row.get("url") or ""
-                    body = clean(row.get("body") or row.get("snippet"))
-
-                    if title and url:
-                        raw.append({
-                            "title": title,
-                            "url": url,
-                            "body": body,
-                            "source": urlparse(url).netloc
-                        })
-                        count += 1
-
-                completed += 1
-                print(f"[{i}/{len(queries)}] {query} -> {count} results")
-
-            except Exception as exc:
-                print(f"[warning] {query} -> {exc}")
-
-    if not completed:
-        raise RuntimeError("All job searches failed")
-
-    # URL deduplication
-    unique = {}
-    for job in raw:
-        key = job["url"].split("#")[0].rstrip("/")
-        unique[key] = job
-
-    return list(unique.values())
-
-
-def location_score(text):
-    t = text.lower()
-
-    if "gift city" in t:
-        return 40
-    if "gandhinagar" in t:
-        return 30
-    if "ahmedabad" in t:
-        return 25
-    if "gujarat" in t:
-        return 15
-    if any(x in t for x in REMOTE_TERMS):
-        return 10
-
-    return 0
-
-
-def experience_score(text):
-    t = text.lower()
-
-    for pattern in EXPERIENCE_PATTERNS:
-        if re.search(pattern, t):
-            return 20
-
-    # If no experience is stated, don't automatically reject it.
-    # It can still be a relevant job.
-    if "experience" not in t:
-        return 5
-
-    return 0
-
-
-def score_job(job):
-    text = f"{job['title']} {job['body']} {job['url']}".lower()
-
-    trading_hits = sum(1 for x in TRADING_TERMS if x in text)
-    skill_hits = sum(1 for x in SKILL_TERMS if x in text)
-
-    score = 0
-    score += min(trading_hits * 8, 40)
-    score += min(skill_hits * 4, 20)
-    score += location_score(text)
-    score += experience_score(text)
-
-    if "derivatives" in text:
-        score += 8
-    if "options" in text or "futures" in text:
-        score += 5
-
-    return min(score, 100)
-
-
-def is_relevant(job):
-    text = f"{job['title']} {job['body']} {job['url']}".lower()
-
-    has_trading = any(term in text for term in TRADING_TERMS)
-    has_target_location = (
-        any(term in text for term in TARGET_LOCATIONS)
-        or any(term in text for term in REMOTE_TERMS)
-    )
-
-    return has_trading and has_target_location
-
-
 def make_key(job):
     url = urlparse(job["url"])
     from urllib.parse import parse_qsl, urlencode
@@ -244,7 +59,8 @@ def send_telegram(text):
         data={
             "chat_id": CHAT_ID,
             "text": text,
-            "disable_web_page_preview": False,
+            "disable_web_page_preview": True,
+            "parse_mode": "HTML",
         },
         timeout=REQUEST_TIMEOUT
     )
@@ -253,22 +69,42 @@ def send_telegram(text):
         raise RuntimeError("Telegram rejected message")
 
 
-def format_message(job, score):
-    text = job["body"]
+def experience(job):
+    body = clean(job["body"])
+    years = r"\b\d{1,2}(?:\s*(?:-|–|to)\s*\d{1,2})?\s*\+?\s*(?:years?|yrs?)\b"
+    match = re.search(years + r"(?:\s+of)?(?:\s+[\w-]+){0,3}\s+experience\b", body, re.I)
+    if not match:
+        match = re.search(r"experience\s*[:–-]\s*(" + years + ")", body, re.I)
+    return match.group(0) if match else "See listing"
 
-    if len(text) > 600:
-        text = text[:600] + "..."
 
-    return (
-        "🔔 NEW TRADING JOB MATCH\n\n"
-        f"💼 {job['title']}\n"
-        f"🏢 {job['source']}\n"
-        f"📍 Ahmedabad / GIFT City priority\n"
-        f"🎯 Experience: around 4 years\n"
-        f"⭐ Match Score: {score}%\n\n"
-        f"📝 {text}\n\n"
-        f"🔗 APPLY / VIEW JOB\n{job['url']}"
-    )
+def priority(job):
+    location = job["location"].lower()
+    local = next((rank for rank, term in enumerate(
+        ["gift city", "gandhinagar", "ahmedabad", "gujarat"]) if term in location), 4)
+    return (local, not bool(re.search(r"\b[345]\b", experience(job))))
+
+
+def format_message(job):
+    def field(key):
+        return escape(clean(job.get(key))[:160])
+
+    skills = [skill for skill in ("Python", "SQL", "C++", "Excel", "Linux", "Options",
+                                  "Futures", "Derivatives", "HFT", "Risk management")
+              if re.search(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", job["body"], re.I)]
+    lines = [
+        f"💼 <b>{field('title')}</b>",
+        f"🏢 Company · {field('company')}",
+        f"📍 Location · {field('location')}",
+        f"🎯 Experience · {escape(experience(job))}",
+    ]
+    if skills:
+        lines.append("📋 Mentioned · " + ", ".join(skills))
+    if job.get("posted"):
+        lines.append(f"📅 Posted · {field('posted')}")
+    lines.extend([f"🔎 Source · {field('source')}", "",
+                  f'🔗 <a href="{escape(job["url"])}">View job on {escape(urlparse(job["url"]).hostname)}</a>'])
+    return "\n".join(lines)
 
 
 def main():
@@ -288,40 +124,22 @@ def main():
 
     print(f"\nUnique results collected: {len(jobs)}")
 
-    matches = []
-
-    for job in jobs:
-        if not is_relevant(job):
-            continue
-
-        score = score_job(job)
-
-        # Keep only reasonably strong matches.
-        if score < 45:
-            continue
-
-        key = make_key(job)
-
-        if key in seen:
-            continue
-
-        matches.append((score, key, job))
-
-    matches.sort(key=lambda item: item[0], reverse=True)
+    matches = {make_key(job): job for job in jobs if relevant(job) and make_key(job) not in seen}
+    matches = sorted(matches.items(), key=lambda pair: priority(pair[1]))
 
     print(f"New relevant jobs: {len(matches)}")
 
     if args.dry_run:
-        for score, _, job in matches[:10]:
-            print(format_message(job, score))
+        for _, job in matches[:10]:
+            print(format_message(job))
         return
 
     sent = 0
-    for score, key, job in matches:
+    for key, job in matches:
         if key in seen:
             continue
         try:
-            send_telegram(format_message(job, score))
+            send_telegram(format_message(job))
         except (requests.RequestException, ValueError, RuntimeError):
             # Request exceptions can include the bot token in the URL.
             raise SystemExit("Telegram delivery failed. Check credentials and bot access.") from None
