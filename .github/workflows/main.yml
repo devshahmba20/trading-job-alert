@@ -2,6 +2,11 @@ name: Trading Job Telegram Alert
 
 on:
   workflow_dispatch:
+    inputs:
+      commands_only:
+        description: "Process pending Telegram commands only"
+        type: boolean
+        default: false
   schedule:
     - cron: "0,30 * * * *"
     - cron: "5,10,15,20,25,35,40,45,50,55 * * * *"
@@ -40,7 +45,9 @@ jobs:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "${{ inputs.commands_only }}" == true ]]; then
+            python job_alert.py --poll
+          elif [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             python job_alert.py --all
           elif [[ "${{ github.event.schedule }}" == "0,30 * * * *" ]]; then
             python job_alert.py --scheduled

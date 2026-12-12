@@ -158,6 +158,7 @@ def main():
         if cmd in ("/companies", "/prop"):
             for page in directory(area, prop=cmd == "/prop"):
                 deliver(page)
+                print("Directory reply accepted by Telegram")
                 time.sleep(1.1)
     full = args.all or ("/run", "") in pending
     if full or not args.poll or args.scheduled:

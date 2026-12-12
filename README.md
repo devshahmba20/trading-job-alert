@@ -31,3 +31,5 @@ For an immediate request choose Actions → Trading Job Telegram Alert → Run w
 Send `/companies Gujarat`, `/companies GIFT City`, `/companies SG Highway` or `/companies India` in private chat. Use `/prop Gujarat` for firms with explicit proprietary activity. Queries match words in a single location. Firms appear once even if multiple offices match.
 
 This is a manually curated snapshot from company sites and employer boards (12 December 2026). Edit FIRMS and HIRING in companies.py to expand coverage. Counts refer only to directory entries. An office can be a registered address. A hiring location records an advertised work location. Neither establishes a local prop desk or current vacancy. The prop flag applies at firm/group level.
+
+If GitHub schedules are delayed, select Run workflow and tick **Process pending Telegram commands only**. This checks the Telegram queue without forcing a job refresh.
