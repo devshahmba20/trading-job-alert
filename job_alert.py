@@ -152,13 +152,13 @@ def respond(cmd, area):
                 note += "\n/ifsc · Separate IFSCA broker-dealer register"
             deliver(note)
     elif cmd == "/ifsc":
-        for page in registry.pages(area):
+        for page in registry.pages(area or "summary"):
             deliver(page)
             time.sleep(1.1)
     elif cmd == "/run" and not area:
         deliver("Searching for current job matches…")
     elif cmd in ("/start", "/help"):
-        deliver("Try /companies Gujarat, /prop GIFT City, /saved Ahmedabad, /ifsc or /run for jobs.")
+        deliver("Try /companies Gujarat, /prop GIFT City, /saved Ahmedabad, /ifsc, /ifsc focus, /ifsc all or /run for jobs.")
 
 
 def main():

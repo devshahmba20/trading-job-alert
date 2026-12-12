@@ -35,7 +35,7 @@ else
   [[ ! -e $base ]] || { echo 'Try --resume after interrupted setup.'; exit 1; }
   mkdir -p "$(dirname "$unit")" "$(dirname "$base")"
   mkdir "$base"
-  cp registry.py cities.py companies.py discovery.py instant.py job_alert.py listings.py requirements.txt test_job_alert.py "$base/"
+  cp ifsc_groups.py registry.py cities.py companies.py discovery.py instant.py job_alert.py listings.py requirements.txt test_job_alert.py "$base/"
   cd "$base"
   "$py" -m venv .venv
   .venv/bin/python -m pip install --only-binary=:all: -r requirements.txt

@@ -228,3 +228,16 @@ class RegistryTests(unittest.TestCase):
             self.assertIn("unavailable", next(r.pages()))
             r.CACHE.write_text('{"date":"2025-01-01","names":["Last saved"]}')
             self.assertIn("Last saved", next(r.pages()))
+
+
+class IfscSummary(unittest.TestCase):
+    def test_categories(self):
+        import registry as r
+        names = [n for _, _, group in r.GROUPS.values() for n in group]
+        self.assertEqual(len(names), 107)
+        self.assertEqual(len(set(names)), 107)
+        with patch.object(r, "dealers", return_value={"names": names + ["New firm"], "date": "today"}):
+            self.assertIn("108 names", next(r.pages("summary")))
+            self.assertIn("Quadeye", next(r.pages("focus")))
+            self.assertIn("New firm", next(r.pages("other")))
+            self.assertIn("KOTAK", next(r.pages("kotak")))

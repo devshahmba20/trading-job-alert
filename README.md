@@ -51,3 +51,5 @@ Matches use snippets, including individual hiring pages. Firms can appear under 
 ### Public broker directory
 
 Use /ifsc or /ifsc Kotak for IFSCA broker dealers. The public directory is refreshed on first use each day and falls back to the last dated local snapshot. It is separate from office and prop counts. /companies includes a manual SEBI equity derivatives broker lookup link. No paid API, subscription or billing key is required.
+
+/ifsc gives a summary. /ifsc all lists every name. See [job search groups](IFSC.md) for filters. New names default to other.

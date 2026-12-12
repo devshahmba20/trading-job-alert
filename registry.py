@@ -1,4 +1,5 @@
 """Public IFSCA directory with daily cache and last successful fallback."""
+from ifsc_groups import GROUPS, EVIDENCE
 import json
 import re
 from datetime import date
@@ -58,7 +59,28 @@ def pages(query=""):
         yield "Directory unavailable. " + link
         return
     term = re.sub(r"\s+", " ", query.strip()).casefold()
-    names = [n for n in data["names"] if term in n.casefold()]
+    groups = {key: [] for key in GROUPS}
+    lookup = {n.casefold(): key for key, (_, _, members) in GROUPS.items() for n in members}
+    for name in data["names"]:
+        groups[lookup.get(name.casefold(), "other")].append(name)
+    if term == "summary":
+        lines = [link, f"<b>{len(data['names'])} names</b> · {data['date']}",
+                 "Suggested searches by firm or group. Local desks and vacancies unconfirmed."]
+        for key, members in groups.items():
+            title, roles, _ = GROUPS[key]
+            lines.append(f"\n<b>{escape(title)} · {len(members)}</b>  /ifsc {key}\n{roles}")
+        lines.append("\n<b>Start here</b>")
+        active = {n.casefold() for n in groups["focus"]}
+        for name, (brand, desc, url) in EVIDENCE.items():
+            if name.casefold() in active:
+                lines.append(f'<a href="{url}">{brand}</a> · {desc}')
+        yield "\n".join(lines)
+        return
+    if term in groups:
+        names = groups[term]
+        link += "\n" + escape(GROUPS[term][0])
+    else:
+        names = [n for n in data["names"] if term == "all" or term in n.casefold()]
     page = (f"{link}\n<b>{len(names)} names</b> · fetched {data['date']}\n"
             "Registration only. Local desk, prop trading and vacancies unconfirmed.")
     for i, name in enumerate(names, 1):
