@@ -33,3 +33,11 @@ Send `/companies Gujarat`, `/companies GIFT City`, `/companies SG Highway` or `/
 This is a manually curated snapshot from company sites and employer boards (12 December 2026). Edit FIRMS and HIRING in companies.py to expand coverage. Counts refer only to directory entries. An office can be a registered address. A hiring location records an advertised work location. Neither establishes a local prop desk or current vacancy. The prop flag applies at firm/group level.
 
 If GitHub schedules are delayed, select Run workflow and tick **Process pending Telegram commands only**. This checks the Telegram queue without forcing a job refresh.
+
+## Live leads and optional instant mode
+
+/companies and /prop return the local directory first, followed by live Bing leads via DDGS. Only send place names. The search provider receives the place and trading terms. Search snippets can be incorrect or unavailable. Leads are separate from confirmed directory counts.
+
+For immediate polling on Windows, install Python 3.12 with its launcher. Download the repository ZIP, extract it and open StartBot.cmd. Enter your token privately in the local prompt and your numeric private chat ID. The launcher does not save them. Keep the computer awake and connected. Stop with Ctrl+C. Linux users can install requirements and run python instant.py.
+
+Telegram supports one polling client per bot. To avoid overlap set the GitHub Actions repository **variable** PC_LISTENER to true while running locally. This preserves scheduled new job scans. Delete that variable when stopping to restore scheduled command polling. Avoid manual commands-only runs while the listener is active. Local and cloud delivery history are separate, so alerts can repeat. Commands are processed sequentially and searches can take time.

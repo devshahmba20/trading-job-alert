@@ -140,8 +140,37 @@ class DirectoryTests(unittest.TestCase):
         updates.return_value = [
             {"update_id": i, "message": {"chat": {"type": "private", "id": i},
                                          "text": "/prop GIFT City"}} for i in (41, 42)]
-        app.main()
-        send.assert_called_once()
-        self.assertIn("Jainam", send.call_args.args[0])
+        with patch("job_alert.live", return_value=["web leads"]):
+            app.main()
+        self.assertEqual(send.call_count, 2)
+        self.assertIn("Jainam", send.call_args_list[0].args[0])
         search.assert_not_called()
         updates.assert_called_with(offset=43, limit=1)
+
+
+class LiveTests(unittest.TestCase):
+    def test_web_filters(self):
+        from discovery import leads
+        row = dict(title="A & B", body="Prop trading desk Ahmedabad", href="https://example.org/a")
+        self.assertEqual(len(leads([row, row], "Ahmedabad", True)), 1)
+        self.assertFalse(leads([row], "Mumbai", True))
+        self.assertFalse(leads([dict(row, body="Ahmedabad stock broker")], "Ahmedabad", True))
+        self.assertFalse(leads([dict(row, href="javascript:test")], "Ahmedabad", True))
+
+    @patch("discovery.search", return_value=None)
+    def test_offline(self, search):
+        from discovery import live
+        self.assertIn("unavailable", next(live("Gujarat", True)))
+
+    @patch.object(app, "CHAT_ID", "42")
+    def test_listener(self):
+        import instant
+        from unittest.mock import Mock
+        pool = Mock()
+        batch = [{"update_id": 4, "message": {"chat": {"id": 42, "type": "private"},
+                                             "text": "/companies GIFT City"}}]
+        with patch.object(app, "updates", side_effect=[batch, KeyboardInterrupt]) as poll:
+            with self.assertRaises(KeyboardInterrupt):
+                instant.listen(pool)
+            poll.assert_called_with(timeout=25, offset=5)
+        pool.submit.assert_called_once_with(instant.work, "/companies", "GIFT City")

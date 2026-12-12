@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 import requests
 from dotenv import load_dotenv
 from companies import directory
+from discovery import live
 from listings import search_all, relevant
 from html import escape
 
@@ -111,7 +112,7 @@ def format_message(job):
 def updates(**params):
     try:
         response = requests.get(f"https://api.telegram.org/bot{BOT_TOKEN}/getUpdates",
-                                params=params, timeout=REQUEST_TIMEOUT)
+                                params=params, timeout=REQUEST_TIMEOUT + params.get('timeout', 0))
         response.raise_for_status()
         return response.json()["result"]
     except (requests.RequestException, ValueError, KeyError):
@@ -136,6 +137,20 @@ def deliver(text):
         raise SystemExit("Telegram delivery failed. Check credentials and bot access.") from None
 
 
+def respond(cmd, area):
+    if cmd in ("/companies", "/prop"):
+        for page in directory(area, prop=cmd == "/prop"):
+            deliver(page)
+            time.sleep(1.1)
+        for page in live(area, cmd == "/prop"):
+            deliver(page)
+            time.sleep(1.1)
+    elif cmd == "/run" and not area:
+        deliver("Searching for current job matches…")
+    elif cmd in ("/start", "/help"):
+        deliver("Try /companies Gujarat, /prop GIFT City or /run for jobs.")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
@@ -155,11 +170,7 @@ def main():
             print(error)
     pending = dict.fromkeys(commands(batch))
     for cmd, area in pending:
-        if cmd in ("/companies", "/prop"):
-            for page in directory(area, prop=cmd == "/prop"):
-                deliver(page)
-                print("Directory reply accepted by Telegram")
-                time.sleep(1.1)
+        respond(cmd, area)
     full = args.all or ("/run", "") in pending
     if full or not args.poll or args.scheduled:
         run_search(full, args.dry_run)
