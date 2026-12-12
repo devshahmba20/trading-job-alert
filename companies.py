@@ -8,7 +8,27 @@ BOM = "Mumbai, Maharashtra"
 DEL = "New Delhi, Delhi"
 BLR = "Bengaluru, Karnataka"
 # Name, business, firm-level prop evidence, source, office locations
+PROP_SOURCES = {
+    "C D Integrated Services": "cdintegrated.com/profile.php",
+    "Arya Fin Group": "aryafingroup.in",
+    "Millennium Stock Broking": "www.msbpl.in",
+}
+
 FIRMS = [
+    ("Mansukh Securities & Finance (Moneysukh)", "Stock broking", False,
+     "support.moneysukh.com/basic-details-of-moneysukh/",
+     ["Stadium Circle, Navrangpura, Ahmedabad, Gujarat",
+      "Swastik Society, Navrangpura, Ahmedabad, Gujarat"]),
+    ("Junomoneta Finsol", "Technology-driven trading", False, "www.junomoneta.in/contact",
+     ["Mondeal Business Park 2, Bodakdev, SG Highway, Ahmedabad, Gujarat"]),
+    ("C D Integrated Services", "Prop trading", True, "cdintegrated.com/contact-us.php",
+     ["C D House, Anand Nagar Road, Azad Society, Ahmedabad, Gujarat"]),
+    ("Arya Fin Group", "Prop trading", True, "aryafingroup.in/contact-us/",
+     ["Privilon, Ambli-BRT Road, SG Highway, Ahmedabad, Gujarat", "GIFT One Tower, " + GIFT]),
+    ("Marwadi Shares and Finance", "Stock broking", False, "www.marwadichandaranagroup.com/contact",
+     ["X-Change Plaza, " + GIFT, "Marwadi Financial Plaza, Nana Mava Main Road, Rajkot, Gujarat"]),
+    ("Millennium Stock Broking", "Brokerage + prop", True, "www.msbpl.in/contact-2/",
+     ["DSCCSL, Road 5E, Block 53, Zone 5, DTA, Gandhinagar, Gujarat", "Martin Burn House, Kolkata, West Bengal"]),
     ("Graviton Research Capital", "Prop quant trading", True, "www.gravitontrading.com",
      ["GIFT Tower One, " + GIFT, "Sector 19, " + NCR]),
     ("Jainam Group", "Brokerage + prop", True, "www.jainam.in",
@@ -43,7 +63,7 @@ def tokens(text):
     for alias, value in {"giftcity": "gift city", "gurgaon": "gurugram",
                          "bangalore": "bengaluru", "amdavad": "ahmedabad",
                          "gujrat": "gujarat", "bombay": "mumbai",
-                         "sg road": "sg highway", "bkc": "bandra kurla complex",
+                         "s g road": "sg highway", "anandnagar": "anand nagar", "sg road": "sg highway", "bkc": "bandra kurla complex",
                          "gujarat state": "gujarat"}.items():
         text = re.sub(r"\b" + alias + r"\b", value, text)
     return set(text.split())
@@ -64,6 +84,8 @@ def directory(query, prop=False):
             url = ("https://" + source if rows is FIRMS else
                    "https://job-boards.greenhouse.io/" + source)
             line = f'📍 {label} · {escape(" / ".join(places))} · <a href="{url}">Source</a>'
+            if name in PROP_SOURCES:
+                line += f' · <a href="https://{PROP_SOURCES[name]}">Prop disclosure</a>'
             entries.setdefault((not confirmed, name, business), []).append(line)
     count = sum(not key[0] for key in entries)
     header = (f"<b>{escape(query)} · {len(entries)} firms in directory</b>\n"

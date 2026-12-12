@@ -174,3 +174,15 @@ class LiveTests(unittest.TestCase):
                 instant.listen(pool)
             poll.assert_called_with(timeout=25, offset=5)
         pool.submit.assert_called_once_with(instant.work, "/companies", "GIFT City")
+
+class GujaratCoverage(unittest.TestCase):
+    def test_firms_and_areas(self):
+        from companies import directory
+        pages = directory("Gujarat")
+        self.assertTrue(all(len(p) <= 3500 for p in pages))
+        for area, firm in [("Navrangpura", "Mansukh"), ("Bodakdev", "Junomoneta"),
+                           ("Anandnagar", "C D Integrated"), ("Ambli", "Arya Fin"),
+                           ("Rajkot", "Marwadi"), ("Gandhinagar", "Millennium")]:
+            self.assertIn(firm, "".join(directory(area)))
+            self.assertEqual("".join(pages).count("<b>" + firm), 1)
+        self.assertIn("Arya Fin", "".join(directory("Gujarat", True)))
