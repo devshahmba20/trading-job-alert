@@ -19,3 +19,9 @@ python job_alert.py --dry-run
 ```
 
 Preview needs no credentials and leaves history unchanged. For live delivery set BOT_TOKEN and CHAT_ID in a local .env and run python job_alert.py.
+
+## Refresh all matches
+
+Send /run to the bot from the configured private chat. GitHub checks every five minutes when on schedule. Delays are possible. Pending commands in one batch share a fresh search. This bot needs exclusive use of Telegram getUpdates without a webhook.
+
+For an immediate request choose Actions → Trading Job Telegram Alert → Run workflow on main. Both modes include previously sent matches still found in the current search and remove the ten-alert cap. Regular half-hour scans still send up to ten unseen results. Local preview uses python job_alert.py --all --dry-run.

@@ -107,49 +107,92 @@ def format_message(job):
     return "\n".join(lines)
 
 
+def updates(**params):
+    try:
+        response = requests.get(f"https://api.telegram.org/bot{BOT_TOKEN}/getUpdates",
+                                params=params, timeout=REQUEST_TIMEOUT)
+        response.raise_for_status()
+        return response.json()["result"]
+    except (requests.RequestException, ValueError, KeyError):
+        raise RuntimeError("Telegram polling unavailable. Check token and webhook settings.") from None
+
+
+def requested(batch):
+    for update in batch:
+        message = update.get("message", {})
+        chat = message.get("chat", {})
+        if (chat.get("type") == "private" and str(chat.get("id")) == CHAT_ID
+                and message.get("text", "").strip().lower() == "/run"):
+            return True
+    return False
+
+
+def deliver(text):
+    try:
+        send_telegram(text)
+    except (requests.RequestException, ValueError, RuntimeError):
+        raise SystemExit("Telegram delivery failed. Check credentials and bot access.") from None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("--poll", action="store_true")
+    parser.add_argument("--scheduled", action="store_true")
     args = parser.parse_args()
     if not args.dry_run and not (BOT_TOKEN and CHAT_ID):
         raise SystemExit("Set BOT_TOKEN and CHAT_ID")
-    print("\n======================================")
-    print(" Trading & Derivatives Job Alert")
-    print(" Ahmedabad / GIFT City")
-    print(" Target experience: ~4 years")
-    print("======================================\n")
+    batch = []
+    if (args.poll or args.scheduled) and not args.dry_run:
+        try:
+            batch = updates()
+        except RuntimeError as error:
+            if not args.scheduled:
+                raise
+            print(error)
+    full = args.all or requested(batch)
+    if full or not args.poll or args.scheduled:
+        run_search(full, args.dry_run)
+    if batch:
+        # Confirm only the batch we handled. Later commands stay queued.
+        updates(offset=batch[-1]["update_id"] + 1, limit=1)
 
+
+def run_search(full, dry_run):
     seen = load_seen()
     jobs = search_all()
-
-    print(f"\nUnique results collected: {len(jobs)}")
-
-    matches = {make_key(job): job for job in jobs if relevant(job) and make_key(job) not in seen}
-    matches = sorted(matches.items(), key=lambda pair: priority(pair[1]))
-
-    print(f"New relevant jobs: {len(matches)}")
-
-    if args.dry_run:
-        for _, job in matches[:10]:
-            print(format_message(job))
-        return
-
-    sent = 0
-    for key, job in matches:
-        if key in seen:
+    matches = {}
+    for job in jobs:
+        if relevant(job):
+            key = make_key(job)
+            if full or key not in seen:
+                matches[key] = job
+    ordered = sorted(matches.items(), key=lambda pair: priority(pair[1]))
+    if not full:
+        ordered = ordered[:10]
+    print(f"Matching listings to show: {len(ordered)}")
+    if full:
+        summary = (f"🔎 {len(ordered)} matching jobs found across available sources."
+                   if ordered else "No matching jobs found from available sources this time.")
+        if dry_run:
+            print(summary)
+        else:
+            deliver(summary)
+    for index, (key, job) in enumerate(ordered, 1):
+        text = format_message(job)
+        if full:
+            text = f"<b>{index}/{len(ordered)}</b>  " + text
+        if dry_run:
+            print(text)
             continue
-        try:
-            send_telegram(format_message(job))
-        except (requests.RequestException, ValueError, RuntimeError):
-            # Request exceptions can include the bot token in the URL.
-            raise SystemExit("Telegram delivery failed. Check credentials and bot access.") from None
+        if full or index > 1:
+            time.sleep(1.1)
+        deliver(text)
         seen[key] = None
         save_seen(seen)
-        sent += 1
-        if sent == 10:
-            break
-        time.sleep(1)
-    print(f"Sent {sent} alerts.")
+    if not dry_run:
+        print(f"Sent {len(ordered)} alerts.")
 
 
 if __name__ == "__main__":

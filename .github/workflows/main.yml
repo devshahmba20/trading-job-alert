@@ -3,7 +3,8 @@ name: Trading Job Telegram Alert
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "0,30 * * * *"
+    - cron: "5,10,15,20,25,35,40,45,50,55 * * * *"
 
 permissions:
   contents: read
@@ -31,15 +32,24 @@ jobs:
           key: jobs-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: jobs-v1-
 
+      - id: before
+        run: echo "history=${{ hashFiles('seen_jobs.json') }}" >> "$GITHUB_OUTPUT"
+
       - name: Run Job Alert
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
         run: |
-          python job_alert.py
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python job_alert.py --all
+          elif [[ "${{ github.event.schedule }}" == "0,30 * * * *" ]]; then
+            python job_alert.py --scheduled
+          else
+            python job_alert.py --poll
+          fi
 
       - uses: actions/cache/save@v4
-        if: always() && hashFiles('seen_jobs.json') != ''
+        if: always() && hashFiles('seen_jobs.json') != '' && steps.before.outputs.history != hashFiles('seen_jobs.json')
         with:
           path: seen_jobs.json
           key: jobs-v1-${{ github.run_id }}-${{ github.run_attempt }}

@@ -7,6 +7,35 @@ import job_alert as app
 
 
 class Alerts(unittest.TestCase):
+    @patch("job_alert.send_telegram")
+    def test_full_repeat(self, send):
+        app.search_all.return_value = [dict(self.job, url=f"https://example.org/job?id={i}")
+                                       for i in range(12)] + [self.job]
+        app.run_search(False, False)
+        self.assertEqual(send.call_count, 10)
+        send.reset_mock()
+        app.run_search(True, False)
+        self.assertEqual(send.call_count, 13)
+        self.assertIn("12/12", send.call_args.args[0])
+        send.reset_mock()
+        app.run_search(False, False)
+        send.assert_not_called()
+
+    @patch("job_alert.updates")
+    @patch("job_alert.send_telegram")
+    def test_poll(self, send, updates):
+        chat = {"type": "private", "id": "other"}
+        updates.return_value = [{"update_id": 9, "message": {"chat": chat, "text": "/run"}}]
+        with patch("sys.argv", ["job_alert.py", "--poll"]):
+            app.main()
+            app.search_all.assert_not_called()
+            chat["id"] = "dummy"
+            app.search_all.return_value = []
+            app.main()
+            updates.assert_called_with(offset=10, limit=1)
+            self.assertIn("No matching", send.call_args.args[0])
+
+
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
