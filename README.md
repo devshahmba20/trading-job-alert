@@ -25,3 +25,9 @@ Preview needs no credentials and leaves history unchanged. For live delivery set
 Send /run to the bot from the configured private chat. GitHub checks every five minutes when on schedule. Delays are possible. Pending commands in one batch share a fresh search. This bot needs exclusive use of Telegram getUpdates without a webhook.
 
 For an immediate request choose Actions → Trading Job Telegram Alert → Run workflow on main. Both modes include previously sent matches still found in the current search and remove the ten-alert cap. Regular half-hour scans still send up to ten unseen results. Local preview uses python job_alert.py --all --dry-run.
+
+## Indian company directory
+
+Send `/companies Gujarat`, `/companies GIFT City`, `/companies SG Highway` or `/companies India` in private chat. Use `/prop Gujarat` for firms with explicit proprietary activity. Queries match words in a single location. Firms appear once even if multiple offices match.
+
+This is a manually curated snapshot from company sites and employer boards (12 December 2026). Edit FIRMS and HIRING in companies.py to expand coverage. Counts refer only to directory entries. An office can be a registered address. A hiring location records an advertised work location. Neither establishes a local prop desk or current vacancy. The prop flag applies at firm/group level.

@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
+from companies import directory
 from listings import search_all, relevant
 from html import escape
 
@@ -117,14 +118,15 @@ def updates(**params):
         raise RuntimeError("Telegram polling unavailable. Check token and webhook settings.") from None
 
 
-def requested(batch):
+def commands(batch):
     for update in batch:
         message = update.get("message", {})
         chat = message.get("chat", {})
-        if (chat.get("type") == "private" and str(chat.get("id")) == CHAT_ID
-                and message.get("text", "").strip().lower() == "/run"):
-            return True
-    return False
+        if chat.get("type") != "private" or str(chat.get("id")) != CHAT_ID:
+            continue
+        parts = message.get("text", "").strip().split(maxsplit=1)
+        if parts:
+            yield parts[0].lower(), parts[1] if len(parts) > 1 else ""
 
 
 def deliver(text):
@@ -151,7 +153,13 @@ def main():
             if not args.scheduled:
                 raise
             print(error)
-    full = args.all or requested(batch)
+    pending = dict.fromkeys(commands(batch))
+    for cmd, area in pending:
+        if cmd in ("/companies", "/prop"):
+            for page in directory(area, prop=cmd == "/prop"):
+                deliver(page)
+                time.sleep(1.1)
+    full = args.all or ("/run", "") in pending
     if full or not args.poll or args.scheduled:
         run_search(full, args.dry_run)
     if batch:

@@ -117,3 +117,31 @@ class Listings(unittest.TestCase):
         self.row["title"] = "Python Developer"
         self.row["description"] = "Options trading experience"
         self.assertIsNone(self.parse())
+
+
+class DirectoryTests(unittest.TestCase):
+    def test_locations(self):
+        from companies import directory
+        self.assertIn("Graviton", directory("giftcity Gujarat")[0])
+        self.assertIn("Futures First", directory("SG Road")[0])
+        self.assertNotIn("Upstox", directory("Gujarat", True)[0])
+        self.assertEqual("".join(directory("India")).count("Graviton Research Capital"), 1)
+        self.assertIn("Coverage", directory("Missing Place")[0])
+        self.assertIn("&lt;", directory("<area>")[0])
+
+    @patch.object(app, "CHAT_ID", "42")
+    @patch.object(app, "BOT_TOKEN", "dummy")
+    @patch("sys.argv", ["job_alert.py", "--poll"])
+    @patch("time.sleep")
+    @patch("job_alert.run_search")
+    @patch("job_alert.send_telegram")
+    @patch("job_alert.updates")
+    def test_company_poll(self, updates, send, search, sleep):
+        updates.return_value = [
+            {"update_id": i, "message": {"chat": {"type": "private", "id": i},
+                                         "text": "/prop GIFT City"}} for i in (41, 42)]
+        app.main()
+        send.assert_called_once()
+        self.assertIn("Jainam", send.call_args.args[0])
+        search.assert_not_called()
+        updates.assert_called_with(offset=43, limit=1)
