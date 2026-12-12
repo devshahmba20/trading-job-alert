@@ -1,3 +1,4 @@
+import argparse
 import os
 import re
 import json
@@ -14,11 +15,8 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 BOT_TOKEN = os.getenv("BOT_TOKEN")
-CHAT_ID = os.getenv("CHAT_ID", "634834787")
+CHAT_ID = os.getenv("CHAT_ID")
 SEEN_FILE = BASE_DIR / "seen_jobs.json"
-
-if not BOT_TOKEN:
-    raise SystemExit("ERROR: BOT_TOKEN is missing in .env")
 
 # =========================
 # YOUR JOB PROFILE
@@ -106,11 +104,11 @@ def clean(text):
 
 def load_seen():
     if not SEEN_FILE.exists():
-        return set()
-    try:
-        return set(json.loads(SEEN_FILE.read_text(encoding="utf-8")))
-    except Exception:
-        return set()
+        return {}
+    keys = json.loads(SEEN_FILE.read_text(encoding="utf-8"))
+    if not isinstance(keys, list) or not all(isinstance(k, str) for k in keys):
+        raise ValueError("Invalid alert history")
+    return dict.fromkeys(keys)
 
 
 def save_seen(seen):
@@ -126,6 +124,7 @@ def search_all():
 
     print(f"Running {len(queries)} job searches...")
 
+    completed = 0
     with DDGS() as ddgs:
         for i, query in enumerate(queries, 1):
             try:
@@ -146,10 +145,14 @@ def search_all():
                         })
                         count += 1
 
+                completed += 1
                 print(f"[{i}/{len(queries)}] {query} -> {count} results")
 
             except Exception as exc:
                 print(f"[warning] {query} -> {exc}")
+
+    if not completed:
+        raise RuntimeError("All job searches failed")
 
     # URL deduplication
     unique = {}
@@ -225,13 +228,12 @@ def is_relevant(job):
 
 
 def make_key(job):
-    raw = (
-        clean(job["title"]).lower()
-        + "|"
-        + job["url"].split("?")[0].lower()
-    ).encode("utf-8")
-
-    return hashlib.sha256(raw).hexdigest()
+    url = urlparse(job["url"])
+    from urllib.parse import parse_qsl, urlencode
+    params = sorted((k, v) for k, v in parse_qsl(url.query)
+                    if not k.lower().startswith("utm_") and k.lower() != "trk")
+    canonical = url._replace(fragment="", query=urlencode(params), path=url.path.rstrip("/"))
+    return hashlib.sha256(canonical.geturl().encode()).hexdigest()
 
 
 def send_telegram(text):
@@ -247,8 +249,8 @@ def send_telegram(text):
         timeout=REQUEST_TIMEOUT
     )
 
-    response.raise_for_status()
-    return response.json()
+    if not response.ok or not response.json().get("ok"):
+        raise RuntimeError("Telegram rejected message")
 
 
 def format_message(job, score):
@@ -270,6 +272,11 @@ def format_message(job, score):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if not args.dry_run and not (BOT_TOKEN and CHAT_ID):
+        raise SystemExit("Set BOT_TOKEN and CHAT_ID")
     print("\n======================================")
     print(" Trading & Derivatives Job Alert")
     print(" Ahmedabad / GIFT City")
@@ -304,25 +311,27 @@ def main():
 
     print(f"New relevant jobs: {len(matches)}")
 
-    if not matches:
-        print("No new strong matches found this run.")
-        save_seen(seen)
+    if args.dry_run:
+        for score, _, job in matches[:10]:
+            print(format_message(job, score))
         return
 
     sent = 0
-
-    for score, key, job in matches[:10]:
+    for score, key, job in matches:
+        if key in seen:
+            continue
         try:
             send_telegram(format_message(job, score))
-            seen.add(key)
-            sent += 1
-            print(f"[TELEGRAM] Sent: {job['title']} ({score}%)")
-            time.sleep(1)
-        except Exception as exc:
-            print(f"[Telegram error] {exc}")
-
-    save_seen(seen)
-    print(f"\nDone. Sent {sent} job alerts.")
+        except (requests.RequestException, ValueError, RuntimeError):
+            # Request exceptions can include the bot token in the URL.
+            raise SystemExit("Telegram delivery failed. Check credentials and bot access.") from None
+        seen[key] = None
+        save_seen(seen)
+        sent += 1
+        if sent == 10:
+            break
+        time.sleep(1)
+    print(f"Sent {sent} alerts.")
 
 
 if __name__ == "__main__":
