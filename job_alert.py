@@ -11,6 +11,7 @@ import requests
 from dotenv import load_dotenv
 from companies import directory, tokens
 import registry
+from assistant_bot import BUTTONS
 from discovery import live
 from listings import search_all, relevant
 from html import escape
@@ -54,7 +55,7 @@ def make_key(job):
     return hashlib.sha256(canonical.geturl().encode()).hexdigest()
 
 
-def send_telegram(text):
+def send_telegram(text, keyboard=None):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
 
     response = requests.post(
@@ -64,6 +65,7 @@ def send_telegram(text):
             "text": text,
             "disable_web_page_preview": True,
             "parse_mode": "HTML",
+            **({"reply_markup": json.dumps(keyboard)} if keyboard else {}),
         },
         timeout=REQUEST_TIMEOUT
     )
@@ -126,7 +128,8 @@ def commands(batch):
         chat = message.get("chat", {})
         if chat.get("type") != "private" or str(chat.get("id")) != CHAT_ID:
             continue
-        parts = message.get("text", "").strip().split(maxsplit=1)
+        text = message.get("text", "").strip()
+        parts = BUTTONS.get(text,text).split(maxsplit=1)
         if parts:
             yield parts[0].lower(), parts[1] if len(parts) > 1 else ""
 

@@ -2,3 +2,4 @@ requests
 python-dotenv
 ddgs==9.16.1
 beautifulsoup4
+XlsxWriter>=3.2,<4

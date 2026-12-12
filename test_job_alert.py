@@ -173,7 +173,7 @@ class LiveTests(unittest.TestCase):
             with self.assertRaises(KeyboardInterrupt):
                 instant.listen(pool)
             poll.assert_called_with(timeout=25, offset=5)
-        pool.submit.assert_called_once_with(instant.work, "/companies", "GIFT City")
+        pool.submit.assert_any_call(instant.work, "/companies", "GIFT City")
 
 class GujaratCoverage(unittest.TestCase):
     def test_firms_and_areas(self):
@@ -241,3 +241,65 @@ class IfscSummary(unittest.TestCase):
             self.assertIn("Quadeye", next(r.pages("focus")))
             self.assertIn("New firm", next(r.pages("other")))
             self.assertIn("KOTAK", next(r.pages("kotak")))
+
+
+class PersonalTests(unittest.TestCase):
+    def setUp(self):
+        import assistant_bot as a
+        self.a = a
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        mock = patch.object(a, "DB", Path(temp.name)/"personal.db")
+        mock.start()
+        self.addCleanup(mock.stop)
+        self.job = dict(company="=1+1", title="Options Trader", location="GIFT City",
+                        body="Python, 3-5 years of experience", url="https://example.org/job", source="example.org")
+
+    def test_tracker_and_export(self):
+        import zipfile
+        from io import BytesIO
+        a = self.a
+        self.assertEqual(a.remember("one",self.job),1)
+        a.track("/save","1")
+        a.track("/applied","1")
+        a.track("/interview","1 "+str(a.now().date()))
+        a.track("/followup","1 2025-01-01")
+        self.assertEqual(a.remember("one",self.job),1)
+        self.assertIn("Interview · 1", a.report())
+        self.assertIn("followup 2025-01-01", a.report())
+        with zipfile.ZipFile(BytesIO(a.workbook())) as file:
+            self.assertIsNone(file.testzip())
+            self.assertNotIn(b"<f>",file.read("xl/worksheets/sheet1.xml"))
+            self.assertIn(b"=1+1",file.read("xl/sharedStrings.xml"))
+        a.track("/rejected","1")
+        self.assertNotIn("followup 2025",a.report())
+
+    @patch("job_alert.deliver")
+    @patch("time.sleep")
+    def test_search(self, sleep, send):
+        a = self.a
+        a.action(app,"/set","years 2")
+        with patch.object(app,"search_all",return_value=[self.job]):
+            a.action(app,"/options","")
+            self.assertIn("Job #1", send.call_args.args[0])
+            self.assertIn("below stated experience",send.call_args.args[0])
+        self.assertIn("career@quadeye.com",a.company("Quadeye"))
+
+    @patch("job_alert.send_telegram")
+    def test_menu(self, send):
+        self.a.action(app,"/menu","")
+        self.assertEqual(len(send.call_args.args[1]["keyboard"]),6)
+        with patch.object(app,"CHAT_ID","123"):
+            msg = dict(chat=dict(type="private",id=123),text="📥 Excel")
+            self.assertEqual(list(app.commands([dict(message=msg)])),[("/excel","")])
+
+    @patch("time.sleep")
+    @patch("job_alert.deliver")
+    def test_daily_once(self, send, sleep):
+        a = self.a
+        with patch.object(a,"now",return_value=a.datetime(2026,12,12,9)), patch.object(
+                a.discovery,"store_matches",return_value={}), patch.object(a.discovery,"live",return_value=[]) as live:
+            a.daily(app)
+            a.daily(app)
+            live.assert_called_once()
+            self.assertEqual(send.call_count,2)

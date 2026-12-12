@@ -53,3 +53,14 @@ Matches use snippets, including individual hiring pages. Firms can appear under 
 Use /ifsc or /ifsc Kotak for IFSCA broker dealers. The public directory is refreshed on first use each day and falls back to the last dated local snapshot. It is separate from office and prop counts. /companies includes a manual SEBI equity derivatives broker lookup link. No paid API, subscription or billing key is required.
 
 /ifsc gives a summary. /ifsc all lists every name. See [job search groups](IFSC.md) for filters. New names default to other.
+
+## Personal Telegram assistant on Oracle
+
+Run `cd ~/trading-job-alert && git pull --ff-only && bash update-directory.sh` and send /menu from your private Telegram chat. Stop any other listener. The updater installs XlsxWriter inside this bot's environment, checks tests and restarts the bot.
+
+- /profile shows defaults. Edit via /set years 4, /set skills Python, Excel, Options or /set roles Trader, Quantitative Analyst. /set location Ahmedabad, GIFT City changes ranking. /set salary is a note. /set region Gujarat changes the daily search area. Location queries are sent to web search providers.
+- /run lists default Gujarat and remote India results. /jobs Mumbai searches a specific place. /best ranks up to five available results using role, location, stated experience and keyword overlap. Missing terms mean only that the listing did not mention them. /fresh requires a timestamp with time zone within 24 hours. /propjobs, /options, /arbitrage and /remote use keywords. /hiring Gujarat lists employers from matching vacancies.
+- /company Arya, /contact Quadeye, /compare Arya | Jainam and /nearby Makarba use directory names and location text. Contacts are manually sourced from company websites and may change.
+- Use IDs from Oracle searches, not GitHub alert numbers. /save 12, /applied 12, /interview 12 YYYY-MM-DD, /followup 12 YYYY-MM-DD and /rejected 12 record local status. /savedjobs lists saved jobs. /saved Gujarat is for company leads. /excel delivers personal job history to this chat. No applications are submitted.
+- After 09:00 India time the listener sends one daily tracker report including today's interviews and due follow-ups, then searches for new company leads. /report and /newcompany show the tracker and latest discovery summary. Long searches can delay replies. No unattended discovery while the listener is stopped.
+- Personal settings and tracker live in personal.sqlite3 under the installed listener folder. Keep this file private. GitHub scans have separate storage and use the default search settings.

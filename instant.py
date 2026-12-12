@@ -1,21 +1,30 @@
 """One private Telegram listener on an always-on computer."""
+
 from concurrent.futures import ThreadPoolExecutor
 from getpass import getpass
 import time
 import job_alert as bot
+import assistant_bot as tools
 
 
 def work(cmd, area):
     try:
-        bot.respond(cmd, area)
-        if cmd == "/run" and not area:
-            bot.run_search(True, False)
+        if cmd is None:
+            tools.daily(bot)
+        else:
+            tools.action(bot, cmd, area)
     except (Exception, SystemExit):
+        if cmd is not None:
+            try:
+                bot.deliver("Request failed. Please retry or use /menu.")
+            except (Exception, SystemExit):
+                pass
         print("Request failed. Check Telegram and network connectivity.")
 
 
 def listen(pool):
     offset = None
+    check = 0
     while True:
         try:
             batch = bot.updates(timeout=25, offset=offset)
@@ -27,6 +36,9 @@ def listen(pool):
             for cmd, area in bot.commands([update]):
                 pool.submit(work, cmd, area)
             offset = update["update_id"] + 1
+        if time.monotonic() >= check:
+            pool.submit(work, None, "")
+            check = time.monotonic() + 300
 
 
 if __name__ == "__main__":
