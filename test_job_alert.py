@@ -303,3 +303,51 @@ class PersonalTests(unittest.TestCase):
             a.daily(app)
             live.assert_called_once()
             self.assertEqual(send.call_count,2)
+
+
+class AnyFieldTests(unittest.TestCase):
+    def test_inputs(self):
+        from fields import request,match
+        for cmd,args,expected in [
+            ("sales","releted",("sales","Gujarat")),("sales","related",("sales","Gujarat")),
+            ("hr","in Surat",("hr","Surat")),("/find","Mechanical Engineer | Rajkot",("mechanical engineer","Rajkot")),
+            ("digital","marketing jobs Ahmedabad",("digital marketing","Ahmedabad")),
+            ("/jobs","Ahmedabad",None),("/companies","Gujarat",None),
+            ("/prop","Gujarat",None),("/find","sales @private",None)]:
+            self.assertEqual(request(cmd,args,"Gujarat"),expected)
+        self.assertFalse(match("sales","Salesforce engineer"))
+        self.assertTrue(match("sales","Business Development Executive"))
+
+    def test_page(self):
+        import fields
+        from unittest.mock import Mock
+        html="""<h1 class="topcard__title">Sales Manager</h1>
+        <div class="topcard__flavor-row"><span class="topcard__flavor">Test</span>
+        <span class="topcard__flavor--bullet">Ahmedabad</span></div>
+        <div class="description__text">B2B Sales</div>"""
+        with patch.object(fields.requests,"get",return_value=Mock(status_code=200,text=html)) as get:
+            url="https://in.linkedin.com/jobs/view/1"
+            self.assertEqual(fields.page(url,"sales","Gujarat")["company"],"Test")
+            self.assertIsNone(fields.page(url,"hr","Gujarat"))
+            self.assertIsNone(fields.page(url,"sales","Mumbai"))
+            get.return_value.text+=" No longer accepting applications"
+            self.assertIsNone(fields.page(url,"sales","Ahmedabad"))
+
+    @patch("time.sleep")
+    @patch("job_alert.deliver")
+    @patch("fields.company_leads",return_value=[])
+    @patch("fields.search")
+    def test_saved(self,search,leads,send,sleep):
+        import assistant_bot as a
+        job=dict(company="Sample",title="Sales Manager",location="Surat",body="CRM",source="example.org",url="https://example.org/open")
+        search.return_value=([job,job],[],10)
+        with tempfile.TemporaryDirectory() as tmp, patch.object(a,"DB",Path(tmp)/"tracker.db"):
+            a.action(app,"sales","related")
+            self.assertIn("Job #1",send.call_args.args[0])
+            a.action(app,"/saved","sales | Gujarat")
+            self.assertIn("Sample",send.call_args.args[0])
+            a.action(app,"/saved","hr | Gujarat")
+            self.assertNotIn("Sample",send.call_args.args[0])
+            self.assertEqual(search.call_count,1)
+            self.assertIn("Applied",a.track("/applied","1"))
+            self.assertGreater(len(a.workbook()),1000)

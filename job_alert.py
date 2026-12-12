@@ -95,7 +95,7 @@ def format_message(job):
         return escape(clean(job.get(key))[:160])
 
     skills = [skill for skill in ("Python", "SQL", "C++", "Excel", "Linux", "Options",
-                                  "Futures", "Derivatives", "HFT", "Risk management")
+                                  "Futures", "Derivatives", "HFT", "Risk management", "CRM", "Salesforce", "Negotiation", "B2B", "Recruitment", "SEO", "SAP", "AutoCAD", "Tally", "Java", "Communication")
               if re.search(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", job["body"], re.I)]
     lines = [
         f"💼 <b>{field('title')}</b>",

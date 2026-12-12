@@ -64,3 +64,14 @@ Run `cd ~/trading-job-alert && git pull --ff-only && bash update-directory.sh` a
 - Use IDs from Oracle searches, not GitHub alert numbers. /save 12, /applied 12, /interview 12 YYYY-MM-DD, /followup 12 YYYY-MM-DD and /rejected 12 record local status. /savedjobs lists saved jobs. /saved Gujarat is for company leads. /excel delivers personal job history to this chat. No applications are submitted.
 - After 09:00 India time the listener sends one daily tracker report including today's interviews and due follow-ups, then searches for new company leads. /report and /newcompany show the tracker and latest discovery summary. Long searches can delay replies. No unattended discovery while the listener is stopped.
 - Personal settings and tracker live in personal.sqlite3 under the installed listener folder. Keep this file private. GitHub scans have separate storage and use the default search settings.
+
+## Search any field without changing trading alerts
+
+Send `sales related` (also accepts `sales releted`), `HR in Surat`, or `/find Mechanical Engineer | Rajkot`. For any role or unusual area name, use the explicit vertical bar separator. The default region comes from /set region. Use only a field and a place as search terms. Employers and search providers receive these terms.
+
+- /jobs Sales | Ahmedabad shows jobs with tracker IDs.
+- /companies Sales | Ahmedabad groups openings by employer and links to sources. Web leads are listed separately and may be inaccurate.
+- /saved Sales | Gujarat shows previously found jobs, including ones that may have closed. The Excel tracker includes field tags.
+- These searches are on demand. They leave the existing trading profile and scheduled alerts alone.
+
+Search checks a sample of eight public SmartRecruiters employer feeds and web results. Each feed searches up to 100 rows and returns up to three matching openings. Up to 12 public job pages are checked per request. Titles and locations are matched against keywords and aliases. The directory is not exhaustive and a hiring location does not establish a physical office.

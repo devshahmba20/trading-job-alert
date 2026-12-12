@@ -63,7 +63,7 @@ def items(value):
     return value if isinstance(value, list) else [value]
 
 
-def parse_page(html, url, area=""):
+def parse_page(html, url, area="", accept=None):
     postings = []
     for script in BeautifulSoup(html, "html.parser").find_all("script", type="application/ld+json"):
         try:
@@ -99,12 +99,12 @@ def parse_page(html, url, area=""):
                                                "India" if country == "IN" else country])))
     if row.get("jobLocationType") == "TELECOMMUTE":
         places.append("Remote")
-        for area in items(row.get("applicantLocationRequirements", [])):
-            places.append(area["name"])
+        for region in items(row.get("applicantLocationRequirements", [])):
+            places.append(region["name"])
     job = dict(title=plain(row["title"]), company=plain(row["hiringOrganization"]["name"]),
                location=" · ".join(places), source=urlparse(url).hostname,
                url=url, body=plain(row.get("description")), published=row.get("datePosted"), posted=(row.get("datePosted") or "")[:10])
-    if relevant(job, area):
+    if (accept(job) if accept else relevant(job, area)):
         return job
 
 

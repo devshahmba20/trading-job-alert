@@ -11,6 +11,7 @@ import time
 import requests
 
 import discovery
+import fields
 from companies import FIRMS, HIRING, tokens
 
 CONTACTS = {
@@ -54,7 +55,9 @@ BUTTONS = {
     "👤 Profile": "/profile",
     "⚙️ Settings": "/settings",
 }
-HELP = """<b>Trading job assistant</b>
+HELP = """<b>Job assistant</b>
+Type sales related, HR in Surat or /find Mechanical Engineer | Rajkot
+/companies Sales | Ahmedabad · /saved Sales | Ahmedabad
 /jobs Ahmedabad · /best · /propjobs · /options · /arbitrage · /fresh · /remote
 /company Arya · /contact Quadeye · /compare Arya | Jainam
 /companies Gujarat · /nearby Makarba · /newcompany · /ifsc · /hiring Gujarat
@@ -77,6 +80,9 @@ def database():
             id INTEGER PRIMARY KEY, hash TEXT UNIQUE, company TEXT, role TEXT, location TEXT,
             url TEXT, added TEXT, status TEXT DEFAULT 'Seen', interview TEXT, followup TEXT,
             updated TEXT)""")
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS fields(field TEXT,job INTEGER,PRIMARY KEY(field,job))"
+        )
         yield db
 
 
@@ -233,11 +239,11 @@ def workbook():
     ) as book:
         sheet = book.add_worksheet("Job tracker")
         rows = db.execute(
-            "SELECT id,company,role,location,status,interview,followup,added,updated,url FROM jobs ORDER BY id DESC"
+            "SELECT id,company,role,location,status,interview,followup,added,updated,url,(SELECT group_concat(field) FROM fields WHERE job=jobs.id) AS fields FROM jobs ORDER BY id DESC"
         )
         sheet.freeze_panes(1, 1)
         for col, (field, width) in enumerate(
-            zip(rows.description, (8, 32, 40, 30, 16, 16, 16, 16, 16, 60))
+            zip(rows.description, (8, 32, 40, 30, 16, 16, 16, 16, 16, 60, 25))
         ):
             sheet.set_column(col, col, width)
             sheet.write(
@@ -249,7 +255,7 @@ def workbook():
         last = 0
         for last, r in enumerate(rows, 1):
             sheet.write_row(last, 0, tuple(r))
-        sheet.autofilter(0, 0, max(1, last), 9)
+        sheet.autofilter(0, 0, max(1, last), 10)
     return data.getvalue()
 
 
@@ -265,8 +271,68 @@ def send_lines(bot, text):
         bot.deliver(page)
 
 
+def field_search(bot, cmd, field, area):
+    label = f"{escape(field.title())} · {escape(area)}"
+    if cmd == "/saved":
+        with database() as db:
+            rows = db.execute(
+                "SELECT jobs.* FROM jobs JOIN fields ON jobs.id=fields.job WHERE fields.field=? ORDER BY jobs.id DESC",
+                (field,),
+            )
+            lines = [
+                job_line(row) for row in rows if discovery.located(tokens(area), row["location"])
+            ]
+        return send_lines(
+            bot,
+            label
+            + " · previously found, availability may change\n"
+            + ("\n".join(lines) or "No saved results."),
+        )
+    bot.deliver("🔎 " + label + " · Checking employers and public job pages…")
+    jobs, leads, available = fields.search(field, area)
+    ids = {}
+    for job in jobs:
+        key = bot.make_key(job)
+        if key not in ids:
+            ident = remember(key, job)
+            ids[key] = (ident, job)
+            with database() as db:
+                db.execute("INSERT OR IGNORE INTO fields VALUES(?,?)", (field, ident))
+    count, summary = fields.companies([j for _, j in ids.values()])
+    heading = f"<b>{label}</b>\n{len(ids)} listings · {count} employers"
+    if available < len(fields.BOARDS) + 2:
+        heading += " · partial coverage" if available else " · search unavailable"
+    send_lines(bot, heading + "\n" + summary)
+    if cmd not in ("/companies", "/hiring"):
+        for ident, j in ids.values():
+            time.sleep(1.1)
+            snippet = escape(bot.clean(j["body"])[:300])
+            bot.deliver(
+                f"<b>Job #{ident}</b>\n{bot.format_message(j)}\n{snippet}\n/save {ident} · /applied {ident}"
+            )
+    if cmd not in ("/jobs", "/hiring"):
+        leads.extend(fields.company_leads(field, area))
+    if leads:
+        send_lines(
+            bot,
+            "Unverified web leads · check employer and availability\n"
+            + "\n".join(
+                f'<a href="{escape(url)}">{escape(title[:110])}</a>' for url, title in leads[:10]
+            ),
+        )
+
+
 def action(bot, cmd, args):
     p = prefs()
+    query = fields.request(cmd, args, p["region"])
+    if query:
+        return field_search(bot, cmd, *query)
+    if (
+        cmd == "/find"
+        or not cmd.startswith("/")
+        or ("|" in args and cmd in ("/jobs", "/companies", "/saved", "/hiring"))
+    ):
+        return bot.deliver(fields.GUIDE)
     if cmd in ("/menu", "/help", "/start"):
         labels = list(BUTTONS)
         bot.send_telegram(
