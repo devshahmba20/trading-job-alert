@@ -206,3 +206,25 @@ class SearchHistory(unittest.TestCase):
     def test_kwikwiz(self):
         from companies import directory
         self.assertIn("Kwikwiz", "".join(directory("Ashram Road")))
+
+
+class RegistryTests(unittest.TestCase):
+    @patch("registry.requests.get")
+    def test_pagination_cache(self, get):
+        import registry as r
+        get.return_value.json.side_effect = [
+            {"data": [{"Title": name, "DirSubCategoryName": "Broker Dealers",
+                       "PaginationRequest": {"PageNumber": i, "TotalPage": 2}}]}
+            for i, name in enumerate(["A & B", "Other"], 1)]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(r, "CACHE", Path(tmp)/"cache.json"):
+            self.assertIn("2 names", next(r.pages()))
+            self.assertIn("A &amp; B", next(r.pages("a &")))
+            self.assertEqual(get.call_count, 2)
+
+    @patch("registry.fetch", side_effect=ValueError)
+    def test_fallback(self, fetch):
+        import registry as r
+        with tempfile.TemporaryDirectory() as tmp, patch.object(r, "CACHE", Path(tmp)/"cache.json"):
+            self.assertIn("unavailable", next(r.pages()))
+            r.CACHE.write_text('{"date":"2025-01-01","names":["Last saved"]}')
+            self.assertIn("Last saved", next(r.pages()))

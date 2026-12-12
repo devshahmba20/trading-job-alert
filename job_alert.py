@@ -9,7 +9,8 @@ from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
-from companies import directory
+from companies import directory, tokens
+import registry
 from discovery import live
 from listings import search_all, relevant
 from html import escape
@@ -145,10 +146,19 @@ def respond(cmd, area):
         for page in live(area, cmd == "/prop", cached=cmd == "/saved"):
             deliver(page)
             time.sleep(1.1)
+        if cmd == "/companies" and tokens(area):
+            note = f'<a href="{registry.SEBI}">SEBI equity derivatives brokers</a> · Search by location'
+            if tokens(area) in ({"gujarat"}, {"gift", "city"}, {"gandhinagar"}, {"india"}):
+                note += "\n/ifsc · Separate IFSCA broker-dealer register"
+            deliver(note)
+    elif cmd == "/ifsc":
+        for page in registry.pages(area):
+            deliver(page)
+            time.sleep(1.1)
     elif cmd == "/run" and not area:
         deliver("Searching for current job matches…")
     elif cmd in ("/start", "/help"):
-        deliver("Try /companies Gujarat, /prop GIFT City, /saved Ahmedabad or /run for jobs.")
+        deliver("Try /companies Gujarat, /prop GIFT City, /saved Ahmedabad, /ifsc or /run for jobs.")
 
 
 def main():
