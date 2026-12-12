@@ -3,3 +3,4 @@ seen_jobs.json
 __pycache__/
 .venv/
 .venv/
+company_leads.sqlite3*

@@ -138,17 +138,17 @@ def deliver(text):
 
 
 def respond(cmd, area):
-    if cmd in ("/companies", "/prop"):
+    if cmd in ("/companies", "/prop", "/saved"):
         for page in directory(area, prop=cmd == "/prop"):
             deliver(page)
             time.sleep(1.1)
-        for page in live(area, cmd == "/prop"):
+        for page in live(area, cmd == "/prop", cached=cmd == "/saved"):
             deliver(page)
             time.sleep(1.1)
     elif cmd == "/run" and not area:
         deliver("Searching for current job matches…")
     elif cmd in ("/start", "/help"):
-        deliver("Try /companies Gujarat, /prop GIFT City or /run for jobs.")
+        deliver("Try /companies Gujarat, /prop GIFT City, /saved Ahmedabad or /run for jobs.")
 
 
 def main():

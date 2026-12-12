@@ -41,3 +41,9 @@ For immediate polling on Windows, install Python 3.12 with its launcher. Downloa
 
 
 Only one Telegram listener should run. Keep StartBot.cmd closed while Oracle is active. GitHub runs scheduled and manual job searches with separate delivery history.
+
+### Persistent discovery on Oracle
+
+From the checkout run `git pull --ff-only && bash update-directory.sh`. This updates the running listener after tests without replacing .env or data. Use /companies Gujarat or /prop Rajkot to refresh. /saved Gujarat returns the directory plus saved results without network search. The SQLite file company_leads.sqlite3 in the service directory persists through restarts. Remove that file while the service is stopped to reset the local web history.
+
+Matches use snippets, including individual hiring pages. Firms can appear under multiple domains. A state query adds searches for up to six cities and matches other cities using a partial Indian city index adapted from https://github.com/nshntarora/Indian-Cities-JSON (CITIES-LICENSE). Coverage varies with search availability, geographic ambiguity and the public web. Results remain unverified and may age. Each result links to its source.

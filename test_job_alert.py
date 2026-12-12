@@ -186,3 +186,23 @@ class GujaratCoverage(unittest.TestCase):
             self.assertIn(firm, "".join(directory(area)))
             self.assertEqual("".join(pages).count("<b>" + firm), 1)
         self.assertIn("Arya Fin", "".join(directory("Gujarat", True)))
+
+
+class SearchHistory(unittest.TestCase):
+    def test_district_and_state(self):
+        import discovery as d
+        rows = [dict(title="Options Trader at Example — Ahmedabad",
+                     body="Ashram Road Ahmedabad", href="https://in.linkedin.com/jobs/view/example")]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(d, "DB", Path(tmp)/"test.db"):
+            with patch.object(d, "search", return_value=rows):
+                self.assertIn("1 saved", next(d.live("Gujarat", False)))
+            with patch.object(d, "search", return_value=None):
+                self.assertIn("Example", next(d.live("Ashram Road", False)))
+            with patch.object(d, "search", side_effect=AssertionError):
+                self.assertIn("Example", next(d.live("Ahmedabad", False, cached=True)))
+                self.assertNotIn("Example", next(d.live("Gujarat", True, cached=True)))
+                self.assertNotIn("Example", next(d.live("Maharashtra", False, cached=True)))
+
+    def test_kwikwiz(self):
+        from companies import directory
+        self.assertIn("Kwikwiz", "".join(directory("Ashram Road")))

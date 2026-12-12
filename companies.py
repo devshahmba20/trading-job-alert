@@ -15,6 +15,15 @@ PROP_SOURCES = {
 }
 
 FIRMS = [
+    ("Jiaum Broking LLP", "Proprietary trading", True, "jiaum.com", ["Rajkot, Gujarat"]),
+    ("Deltax Broking", "Stock broking", False, "deltaxbroking.com", ["Surat, Gujarat"]),
+    ("JK Securities", "Stock broking", False, "www.jksecurities.com", ["Sardar Gunj Road, Anand, Gujarat"]),
+    ("Kwikwiz Alpha Pvt Ltd", "Derivatives trading", False, "www.kwikwiz.in",
+     ["Near City Gold, Ashram Road, Ahmedabad, Gujarat"]),
+    ("KIFS Stock Brokers", "Equity derivatives", False, "kifsstockbrokers.com",
+     ["Iskon Ambli Road, Ahmedabad, Gujarat", GIFT]),
+    ("ACML Capital Markets", "Brokerage & derivatives", False, "www.acml.in",
+     ["Panjarapole, Ambawadi, Ahmedabad, Gujarat"]),
     ("Mansukh Securities & Finance (Moneysukh)", "Stock broking", False,
      "support.moneysukh.com/basic-details-of-moneysukh/",
      ["Stadium Circle, Navrangpura, Ahmedabad, Gujarat",
@@ -63,7 +72,7 @@ def tokens(text):
     for alias, value in {"giftcity": "gift city", "gurgaon": "gurugram",
                          "bangalore": "bengaluru", "amdavad": "ahmedabad",
                          "gujrat": "gujarat", "bombay": "mumbai",
-                         "s g road": "sg highway", "anandnagar": "anand nagar", "sg road": "sg highway", "bkc": "bandra kurla complex",
+                         "s g road": "sg highway", "anandnagar": "anand nagar", "kwikwise": "kwikwiz", "sg road": "sg highway", "bkc": "bandra kurla complex",
                          "gujarat state": "gujarat"}.items():
         text = re.sub(r"\b" + alias + r"\b", value, text)
     return set(text.split())
@@ -89,7 +98,7 @@ def directory(query, prop=False):
             entries.setdefault((not confirmed, name, business), []).append(line)
     count = sum(not key[0] for key in entries)
     header = (f"<b>{escape(query)} · {len(entries)} firms in directory</b>\n"
-              f"Prop disclosed by {count} firms. Local desks and current vacancies unconfirmed.")
+              f"Prop disclosed by {count} firms. Local desks and vacancies unconfirmed. Web leads follow separately.")
     pages = [header]
     for i, key in enumerate(sorted(entries), 1):
         _, name, business = key
